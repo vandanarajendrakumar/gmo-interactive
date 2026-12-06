@@ -90,7 +90,9 @@ function setup() {
 
   let canvas = createCanvas(windowWidth, windowHeight);
   canvas.parent("sketch-holder");
-  pixelDensity(1);
+  // Use a capped Retina density for sharper gel edges on the iPad.
+  // The separate reveal buffer remains intentionally pixelated.
+  pixelDensity(Math.min(2, displayDensity()));
 
   createPixelBuffer();
 
@@ -231,97 +233,85 @@ function drawImageCover(img) {
 
 function drawBand(g) {
 
-  let x = laneX[g.lane];
+  const x = laneX[g.lane];
+  const movement = sin(frameCount * 0.015 + g.phase) * 2;
+  const c = variables[g.variable].color;
 
-  let movement =
-    sin(frameCount * 0.015 + g.phase) * 2;
-
-  let hovering =
+  // Hover highlight is useful with a mouse; on iPad, tapping selects the band.
+  const hovering =
     mouseX > x - g.width / 2 - 12 &&
     mouseX < x + g.width / 2 + 12 &&
     mouseY > g.y - g.thickness - 12 &&
     mouseY < g.y + g.thickness + 12;
 
-  let c = variables[g.variable].color;
-
   push();
-
   translate(x, g.y + movement);
   noStroke();
 
+  // Soft outer diffusion, followed by a denser irregular core.
   drawingContext.save();
-  drawingContext.filter = "blur(9px)";
-
-  fill(25, 25, 25, 65);
-
-  rect(
-    -g.width * 0.58,
-    -g.thickness * 0.85,
-    g.width * 1.16,
-    g.thickness * 1.7,
-    g.thickness * 0.7
-  );
-
-  drawingContext.restore();
-
-  drawingContext.save();
-  drawingContext.filter = "blur(4px)";
-
-  fill(30, 30, 30, 130);
-
-  rect(
-    -g.width * 0.5,
-    -g.thickness * 0.5,
-    g.width,
-    g.thickness,
-    g.thickness * 0.38
-  );
-
-  rect(
-    -g.width * 0.42,
-    -g.thickness * 0.35,
-    g.width * 0.84,
-    g.thickness * 0.7,
-    g.thickness * 0.3
-  );
-
-  drawingContext.restore();
-
-  drawingContext.save();
-  drawingContext.filter = "blur(2px)";
-
-  fill(25, 25, 25, 155);
-
-  rect(
-    -g.width * 0.43,
-    -g.thickness * 0.3,
-    g.width * 0.86,
-    g.thickness * 0.6,
-    g.thickness * 0.25
-  );
-
+  drawingContext.filter = "blur(10px)";
+  fill(18, 18, 18, 75);
+  drawOrganicBand(g.width * 1.10, g.thickness * 2.25, g.phase, 1.0);
   drawingContext.restore();
 
   drawingContext.save();
   drawingContext.filter = "blur(5px)";
+  fill(22, 22, 22, 125);
+  drawOrganicBand(g.width, g.thickness * 1.65, g.phase + 0.7, 0.72);
+  drawingContext.restore();
 
+  drawingContext.save();
+  drawingContext.filter = "blur(2px)";
+  fill(16, 16, 16, 170);
+  drawOrganicBand(g.width * 0.88, g.thickness * 1.05, g.phase + 1.3, 0.42);
+  drawingContext.restore();
+
+  // A restrained variable colour sits within the band, not as a bright outline.
+  drawingContext.save();
+  drawingContext.filter = hovering ? "blur(4px)" : "blur(5px)";
   if (hovering) {
-    fill(c[0], c[1], c[2], 170);
+    fill(c[0], c[1], c[2], 105);
   } else {
-    fill(c[0], c[1], c[2], 12);
+    fill(c[0], c[1], c[2], 24);
   }
-
-  rect(
-    -g.width * 0.38,
-    -g.thickness * 0.25,
-    g.width * 0.76,
-    g.thickness * 0.5,
-    g.thickness * 0.25
-  );
-
+  drawOrganicBand(g.width * 0.72, g.thickness * 0.62, g.phase + 2.1, 0.30);
   drawingContext.restore();
 
   pop();
+}
+
+// Draw a softly uneven horizontal smear rather than a rounded rectangle.
+// The edge variation is based on the band's phase, so it stays stable while moving.
+function drawOrganicBand(w, h, seed, amount) {
+
+  const steps = 18;
+  const top = [];
+  const bottom = [];
+
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const across = (t - 0.5) * 2;
+    const taper = 0.78 + 0.22 * sin(Math.PI * t);
+    const wobbleA = sin(t * 10.5 + seed) * 0.10;
+    const wobbleB = sin(t * 21.0 + seed * 1.7) * 0.045;
+    const edge = (wobbleA + wobbleB) * amount;
+    const thickness = (h * 0.5) * taper;
+
+    top.push({ x: across * w * 0.5, y: -thickness * (1 + edge) });
+    bottom.push({ x: across * w * 0.5, y: thickness * (1 - edge * 0.8) });
+  }
+
+  beginShape();
+  // Extra endpoint vertices let curveVertex form smooth but imperfect edges.
+  curveVertex(top[0].x, top[0].y);
+  for (const pt of top) curveVertex(pt.x, pt.y);
+  curveVertex(top[top.length - 1].x, top[top.length - 1].y);
+  for (let i = bottom.length - 1; i >= 0; i--) {
+    curveVertex(bottom[i].x, bottom[i].y);
+  }
+  curveVertex(bottom[0].x, bottom[0].y);
+  endShape(CLOSE);
 }
 
 
