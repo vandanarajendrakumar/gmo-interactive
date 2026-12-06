@@ -81,6 +81,16 @@ const variables = [
 const laneCount = 5;
 let laneX = [];
 
+// Older iPad Safari can render Canvas blur filters inconsistently.
+// Keep the original filtered renderer on desktop; use a soft, layered
+// fallback on iPad Safari without changing the rest of the artwork.
+const useSafariSafeBands = (() => {
+  const ua = navigator.userAgent || "";
+  const isIPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  return isIPad && isSafari;
+})();
+
 
 // ------------------------------------
 // SETUP
@@ -231,6 +241,11 @@ function drawImageCover(img) {
 
 function drawBand(g) {
 
+  if (useSafariSafeBands) {
+    drawBandSafariSafe(g);
+    return;
+  }
+
   let x = laneX[g.lane];
 
   let movement =
@@ -320,6 +335,86 @@ function drawBand(g) {
   );
 
   drawingContext.restore();
+
+  pop();
+}
+
+
+// ------------------------------------
+// SAFARI-SAFE GEL BAND RENDERER
+// ------------------------------------
+// This recreates the soft diffusion with translucent layers instead of
+// CanvasRenderingContext2D.filter, which can behave differently on older iPads.
+// The original desktop renderer above remains unchanged.
+
+function drawBandSafariSafe(g) {
+  const x = laneX[g.lane];
+  const movement = sin(frameCount * 0.015 + g.phase) * 2;
+  const hovering =
+    mouseX > x - g.width / 2 - 12 &&
+    mouseX < x + g.width / 2 + 12 &&
+    mouseY > g.y - g.thickness - 12 &&
+    mouseY < g.y + g.thickness + 12;
+  const c = variables[g.variable].color;
+
+  push();
+  translate(x, g.y + movement);
+  noStroke();
+
+  // Broad, low-opacity diffusion. Each layer is slightly smaller,
+  // creating a continuous-looking falloff without a hard outline.
+  const haloLayers = [
+    [1.30, 2.45, 7],
+    [1.23, 2.15, 9],
+    [1.16, 1.90, 12],
+    [1.10, 1.65, 16],
+    [1.04, 1.42, 20],
+    [0.99, 1.22, 24]
+  ];
+
+  for (const layer of haloLayers) {
+    fill(25, 25, 25, layer[2]);
+    rect(
+      -g.width * layer[0] / 2,
+      -g.thickness * layer[1] / 2,
+      g.width * layer[0],
+      g.thickness * layer[1],
+      g.thickness * 0.72
+    );
+  }
+
+  // Dense central band, retaining the original dark membrane appearance.
+  fill(30, 30, 30, 92);
+  rect(
+    -g.width * 0.48,
+    -g.thickness * 0.43,
+    g.width * 0.96,
+    g.thickness * 0.86,
+    g.thickness * 0.38
+  );
+
+  fill(25, 25, 25, 115);
+  rect(
+    -g.width * 0.40,
+    -g.thickness * 0.31,
+    g.width * 0.80,
+    g.thickness * 0.62,
+    g.thickness * 0.28
+  );
+
+  // Keep the original very restrained variable colour cue.
+  if (hovering) {
+    fill(c[0], c[1], c[2], 48);
+  } else {
+    fill(c[0], c[1], c[2], 5);
+  }
+  rect(
+    -g.width * 0.35,
+    -g.thickness * 0.23,
+    g.width * 0.70,
+    g.thickness * 0.46,
+    g.thickness * 0.22
+  );
 
   pop();
 }
