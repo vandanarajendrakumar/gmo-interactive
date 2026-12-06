@@ -487,22 +487,15 @@ function drawQuestion(elapsed) {
 
 
 // ------------------------------------
-// TOUCH + MOUSE INTERACTION
+// MOUSE INTERACTION
 // ------------------------------------
 
-// Both mouse clicks and iPad taps use the same interaction.
 function handleTap(tapX, tapY) {
 
-  // If an image is open, any tap returns to the moving gel.
   if (activeImage !== -1) {
     activeImage = -1;
     return false;
   }
-
-  // A slightly generous hit area makes the bands easier to tap.
-  // The visible bands stay exactly the same size.
-  const touchPaddingX = 28;
-  const touchPaddingY = 26;
 
   for (let i = genes.length - 1; i >= 0; i--) {
 
@@ -511,10 +504,10 @@ function handleTap(tapX, tapY) {
     let y = g.y + sin(frameCount * 0.015 + g.phase) * 2;
 
     let hit =
-      tapX > x - g.width / 2 - touchPaddingX &&
-      tapX < x + g.width / 2 + touchPaddingX &&
-      tapY > y - g.thickness - touchPaddingY &&
-      tapY < y + g.thickness + touchPaddingY;
+      tapX > x - g.width / 2 - 18 &&
+      tapX < x + g.width / 2 + 18 &&
+      tapY > y - g.thickness - 18 &&
+      tapY < y + g.thickness + 18;
 
     if (hit) {
       activeImage = g.variable;
@@ -530,16 +523,8 @@ function mousePressed() {
   return handleTap(mouseX, mouseY);
 }
 
-// p5.js calls this on touchscreen taps.
 function touchStarted() {
-  let tapX = (touches && touches.length > 0) ? touches[0].x : mouseX;
-  let tapY = (touches && touches.length > 0) ? touches[0].y : mouseY;
-  return handleTap(tapX, tapY);
-}
-
-// Prevent touch-dragging from scrolling the page.
-function touchMoved() {
-  return false;
+  return handleTap(mouseX, mouseY);
 }
 
 function keyPressed() {
